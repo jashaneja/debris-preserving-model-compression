@@ -33,45 +33,28 @@ loss (−0.7). The 8-bit half-width student is a 1.9 MB file and runs in 22 ms p
 
 ## 1. Introduction
 
-Marine litter that floats at the sea surface can be seen in Sentinel-2 images, and recent work has trained deep
-segmentation models to map it together with other sea-surface features [1]. MariNeXt, introduced with the MADOS
-dataset, is one such model. It is based on the SegNeXt design [4] and segments 15 classes, one of which is
-marine debris.
+## I. Introduction
 
-Running such a model on board a satellite would allow the satellite to send down only the scenes that contain
-debris. On-board hardware, however, works at a few watts. ESA's Φ-Sat-1 mission ran a convolutional network on a
-low-power vision processor [REF, verify], and the Edge SpAIce project reports FPGA deployment of models with around
-100 thousand parameters, with a target of 0.5–1 M parameters [7]. MariNeXt has 4.24 M parameters, so it would have
-to be made several times smaller.
+Floating marine litter can be detected in Sentinel-2 images, and recent studies have used deep segmentation models to identify it along with other sea-surface features [1]. MariNeXt, introduced alongside the MADOS dataset, is one such model. It follows the SegNeXt architecture [4] and identifies 15 classes, including marine debris.
 
-Making a model smaller does not reduce accuracy evenly across classes. Classes with few training pixels tend to
-suffer first. In MADOS, marine debris makes up 0.34% of the labelled training pixels, and 99.1% of all training
-pixels have no label at all (Section 3). A compressed model therefore has little direct evidence to learn debris
-from. Knowledge distillation [5] lets a large teacher pass on what it has learned to a smaller student. With sparse
-labels, the teacher can also be run on the unlabelled pixels, which supervised training does not use.
+Running this model directly on a satellite could allow only images containing debris to be transmitted back to Earth. However, on-board hardware operates with limited power. ESA's Φ-Sat-1 mission used a convolutional network on a low-power vision processor [REF, verify], while the Edge SpAIce project reports FPGA deployment of models with around 100,000 parameters, targeting 0.5–1 M parameters [7]. Since MariNeXt has 4.24 M parameters, its size would need to be reduced considerably.
 
-This paper asks two questions:
+Reducing model size affects some classes more than others. Classes with fewer training pixels are often the first to lose accuracy. In MADOS, marine debris accounts for just 0.34% of the labelled training pixels, while 99.1% of all training pixels remain unlabelled (Section 3). This gives a smaller model very few labelled examples of debris to learn from. Knowledge distillation [5] allows a smaller student model to learn from a larger teacher. The teacher can also provide predictions for unlabelled pixels that are otherwise ignored during supervised training.
 
-1. How does debris detection change, compared with the other classes, as MariNeXt is made narrower or stored in
-   8 bits?
-2. Does distillation from the full model, and in particular distillation on the teacher's confident predictions for
-   unlabelled pixels, keep debris detectable in a smaller model better than training on labels alone or simply
-   up-weighting debris in the loss?
+This paper addresses two questions:
 
-Our contributions are modest and empirical:
+1. How does debris detection change compared with other classes when MariNeXt is reduced in width or quantized to 8 bits?
+2. Can distillation from the full model, particularly using confident predictions on unlabelled pixels, help smaller models retain debris detection accuracy better than training on labelled pixels alone or increasing the debris weight in the loss?
 
-- a reproduction of the released MariNeXt checkpoints on MADOS that matches the published debris scores;
-- a controlled comparison of width-scaled students (½, ¼, ⅛) with per-class results, showing which classes degrade
-  first;
-- a distillation loss that adds a confidence-weighted term on unlabelled pixels, and an ablation with three seeds
-  at half and quarter width, including a simple class-reweighting baseline;
-- an analysis of how reliable the teacher is when it is confident, and of what the unlabelled-pixel term actually
-  sees;
-- an 8-bit post-training quantization study that shows the same "rare classes first" pattern and a setting chosen
-  on validation that removes most of the loss.
+The contributions of this study are:
 
-We report negative and mixed results as they came out. In particular, the proposed method does not clearly beat a
-simple class-reweighting baseline on validation data.
+- Reproducing the released MariNeXt checkpoints on MADOS and matching the published debris scores.
+- Comparing width-scaled students (½, ¼, ⅛) through per-class results to understand which classes lose accuracy first.
+- Adding a confidence-weighted distillation term for unlabelled pixels and conducting ablation experiments with three seeds at half and quarter widths, including a simple class-reweighting baseline.
+- Examining how reliable confident teacher predictions are and what information the unlabelled-pixel term provides.
+- Studying 8-bit post-training quantization, observing a similar decline in rare-class performance, and identifying a configuration on validation data that recovers most of the lost accuracy.
+
+We present both negative and mixed findings without overstating the improvements. In particular, the proposed method does not clearly outperform simple class reweighting on the validation set.
 
 ## 2. Related work
 
